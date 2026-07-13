@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>M-SAFE | Cloud ERP v5.1 (Mobile Optimized)</title>
+    <!-- SheetJS for Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- html2pdf for PDF Generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    
+    <style>
+        :root {
+            --primary: #2C3E50; --accent: #415B76; --highlight: #E67E22;
+            --bg-light: #F4F7F6; --border: #DCDDE1; --white: #FFFFFF;
+            --danger: #e74c3c; --success: #2ecc71; --sunday: #f39c12; --info: #3498db;
+            --shadow: 0 4px 10px rgba(0,0,0,0.08);
+        }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; background-color: var(--bg-light); color: #333; overflow-x: hidden; }
+        
+        #boot-status { background: #e74c3c; color: white; text-align: center; padding: 15px; font-weight: bold; font-size: 16px; letter-spacing: 1px;}
+        #cloud-sync-status { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); background: #2ecc71; color: white; padding: 8px 20px; border-radius: 20px; font-weight: bold; font-size: 14px; z-index: 100000; box-shadow: 0 4px 10px rgba(0,0,0,0.2); transition: 0.3s; display: none;}
+        
+        header { background: linear-gradient(135deg, #2C3E50, #1a252f); color: var(--white); padding: 20px; text-align: center; box-shadow: var(--shadow); border-bottom: 3px solid var(--highlight); position: relative;}
+        .app-name { font-size: 34px; font-weight: 900; margin: 0; letter-spacing: 2px; text-shadow: 1px 1px 2px rgba(0,0,0,0.5); display: inline-block;}
+        .version-badge { font-size: 14px; background: var(--highlight); padding: 3px 10px; border-radius: 12px; vertical-align: super; margin-left: 10px; color: white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);}
+        .company-name { font-size: 15px; font-weight: bold; text-decoration: underline; margin-top: 5px; color: #E6F1FA; letter-spacing: 1px;}
+        .highlight-musk { color: var(--highlight); font-size: 17px; }
+        
+        .header-controls { position: absolute; right: 20px; top: 20px; display: flex; gap: 10px; align-items: center; }
+        .hard-reset { background: var(--danger); color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-weight: bold;}
+        .global-pdf-select { padding: 8px; border-radius: 5px; font-weight: bold; outline: none; border: 1px solid #ccc; cursor: pointer; }
+        
+        .nav-tabs { display: flex; background-color: var(--accent); justify-content: center; flex-wrap: wrap; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .nav-tabs button { background-color: inherit; border: none; outline: none; cursor: pointer; padding: 15px 25px; transition: 0.3s; color: var(--white); font-weight: bold; font-size: 15px; border-radius: 5px 5px 0 0; margin: 5px 5px 0 5px;}
+        .nav-tabs button:hover { background-color: rgba(255,255,255,0.1); }
+        .nav-tabs button.active { background-color: var(--bg-light); color: var(--primary); border-top: 3px solid var(--highlight); border-bottom: none; }
+        
+        .tab-content { display: none; padding: 20px; max-width: 1400px; margin: 0 auto; animation: fadeEffect 0.5s; box-sizing: border-box; }
+        @keyframes fadeEffect { from {opacity: 0; transform: translateY(10px);} to {opacity: 1; transform: translateY(0);} }
+        
+        .table-container { max-height: 65vh; overflow-y: auto; overflow-x: auto; border-radius: 8px; box-shadow: var(--shadow); margin-top: 15px; border: 1px solid var(--border); background: var(--white);}
+        table { width: 100%; border-collapse: collapse; margin-top: 0; min-width: 600px; }
+        th, td { border: 1px solid var(--border); padding: 12px; text-align: center; font-size: 14px; }
+        th { background-color: var(--primary); color: var(--white); font-weight: 600; position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 2px -1px rgba(0,0,0,0.4); }
+        tr:nth-child(even) { background-color: #f8f9fa; }
+        
+        .form-group { display: flex; gap: 15px; margin-bottom: 20px; background: var(--white); padding: 20px; border-radius: 8px; align-items: center; box-shadow: var(--shadow); flex-wrap: wrap; border-left: 4px solid var(--accent); position: relative; box-sizing: border-box;}
+        input, select, button { padding: 10px; border: 1px solid var(--border); border-radius: 5px; outline: none; font-family: inherit; box-sizing: border-box;}
+        
+        .btn-action { background-color: var(--highlight); color: white; border: none; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .btn-danger { background-color: var(--danger); color: white; border: none; cursor: pointer; padding: 6px 12px; border-radius: 4px; }
+        .btn-edit { background-color: #3498db; color: white; border: none; cursor: pointer; padding: 6px 12px; border-radius: 4px; margin-right: 5px; }
+        .btn-download { background-color: #8e44ad; color: white; border: none; cursor: pointer; padding: 10px 15px; font-weight: bold; border-radius:5px; }
+        .btn-erase { background-color: #c0392b; color: white; border: none; cursor: pointer; padding: 10px 15px; font-weight: bold; border-radius:5px; }
+        
+        .upload-btn-wrapper { position: relative; overflow: hidden; display: inline-block; }
+        .upload-btn-wrapper input[type=file] { font-size: 100px; position: absolute; left: 0; top: 0; opacity: 0; cursor: pointer; }
+        .btn-upload { background-color: var(--success); color: white; padding: 10px 15px; border-radius: 5px; font-weight: bold; border: none; cursor: pointer; }
+        
+        .sunday-highlight { background-color: #fff3cd !important; border-left: 5px solid var(--sunday) !important; }
+        
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        
+        .dash-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .dashboard-cards { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 30px; }
+        
+        .card { padding: 25px; border-radius: 12px; box-shadow: var(--shadow); flex: 1; min-width: 200px; text-align: center; color: white; transition: transform 0.2s;}
+        .card:hover { transform: translateY(-5px); }
+        .card h3 { margin: 0 0 10px 0; font-size: 15px; text-transform: uppercase; text-shadow: 1px 1px 2px rgba(0,0,0,0.2); }
+        .card p { font-size: 36px; font-weight: 900; margin: 0; text-shadow: 1px 1px 3px rgba(0,0,0,0.3); }
+        .card-emp { background: linear-gradient(135deg, #3498db, #2980b9); } 
+        .card-att { background: linear-gradient(135deg, #2ecc71, #27ae60); } 
+        .card-ledg { background: linear-gradient(135deg, #e67e22, #d35400); } 
+        .card-exp { background: linear-gradient(135deg, #9b59b6, #8e44ad); }
+        
+        .pdf-btn { background-color: var(--primary); color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; transition: 0.2s;}
+        .pdf-btn:hover { background-color: var(--success); transform: scale(1.05);}
+        .excel-btn { background-color: #27ae60; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; transition: 0.2s;}
+        .excel-btn:hover { background-color: #2ecc71; transform: scale(1.05);}
+        
+        .summary-box { display: none; justify-content: space-around; align-items: center; flex-wrap: wrap; background: #e8f4f8; padding: 15px 20px; border-radius: 8px; border-left: 5px solid #3498db; margin-bottom: 20px; font-size: 15px; box-shadow: var(--shadow); }
+        .summary-box div { margin: 5px; }
+        .summary-val { font-size: 20px; font-weight: bold; display: block; margin-top: 5px; }
+        
+        .input-mini { width: 75px; padding: 6px; text-align: center; border: 1px solid var(--accent); border-radius: 4px; font-weight: bold; }
+        
+        .tab-export-bar { display: flex; justify-content: flex-end; gap: 10px; margin-bottom: 15px; }
+
+        /* ========================================= */
+        /* 📱 MOBILE RESPONSIVE UI SETTINGS 📱       */
+        /* ========================================= */
+        @media screen and (max-width: 768px) {
+            header { padding: 15px 10px; }
+            .app-name { font-size: 24px; }
+            .version-badge { font-size: 10px; padding: 2px 6px; }
+            
+            .header-controls { position: static; display: flex; flex-direction: row; justify-content: center; margin-top: 15px; flex-wrap: wrap;}
+            
+            .nav-tabs button { padding: 10px 8px; font-size: 12px; flex: 1 1 30%; margin: 2px; }
+            
+            .dash-header { flex-direction: column; align-items: flex-start; gap: 10px; }
+            .dash-header div { width: 100%; display: flex; flex-direction: column; gap: 5px; }
+            
+            .dashboard-cards { flex-direction: column; gap: 15px; }
+            
+            .form-group { flex-direction: column; align-items: stretch; padding: 15px; gap: 10px; }
+            .form-group > * { width: 100% !important; margin: 0; }
+            
+            .btn-erase { position: static !important; width: 100%; margin-top: 5px; }
+            
+            .grid-2 { grid-template-columns: 1fr; }
+            
+            .tab-export-bar { flex-direction: column; gap: 8px; width: 100%;}
+            .tab-export-bar button { width: 100%; }
+
+            .table-container { margin-top: 10px; border-radius: 5px; }
+            table { font-size: 12px; }
+            th, td { padding: 8px 5px; }
+            .input-mini { width: 60px; padding: 4px; }
+
+            .upload-btn-wrapper { width: 100%; }
+            .btn-upload { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="error-box" style="display:none; background: #e74c3c; color: white; padding: 20px; text-align: center; font-size: 18px; font-weight: bold;"></div>
+    <div id="cloud-sync-status">🔄 Connecting to Cloud...</div>
+
+    <header>
+        <h1 class="app-name">M-SAFE <span class="version-badge">Cloud v5.1</span></h1>
+        <div class="company-name">A <span class="highlight-musk">MUSK</span> ENTERPRISES</div>
+        <div class="header-controls">
+            <select id="pdfOrientation" class="global-pdf-select" title="PDF Layout">
+                <option value="landscape">📄 Landscape Mode</option>
+                <option value="portrait">📄 Portrait Mode</option>
+            </select>
+            <button class="hard-reset" onclick="factoryReset()">⚠️ Reset App</button>
+        </div>
+    </header>
+
+    <div class="nav-tabs">
+        <button class="tablinks active" onclick="openTab(event, 'Dashboard')">Dashboard</button>
+        <button class="tablinks" onclick="openTab(event, 'EmpMaster')">Employee Master</button>
+        <button class="tablinks" onclick="openTab(event, 'Attendance')">Attendance & OT</button>
+        <button class="tablinks" onclick="openTab(event, 'Salary')">Salary Processing</button>
+        <button class="tablinks" onclick="openTab(event, 'Material')">📦 Stock Ledger</button>
+        <button class="tablinks" onclick="openTab(event, 'Account')">📒 Accounting</button>
+    </div>
+
+    <!-- 1. DASHBOARD -->
+    <div id="Dashboard" class="tab-content" style="display: block;">
+        <div class="dash-header">
+            <div>
+                <h2 style="margin:0; color:var(--primary);">Business Overview</h2>
+                <p style="margin:5px 0 0 0; color:#2ecc71; font-weight:bold;">🟢 Live Cloud Sync Active</p>
+            </div>
+            <div style="display:flex; gap:10px; width:100%; flex-wrap:wrap;">
+                <button class="btn-action" style="background-color: #2980b9; padding: 12px 20px; border-radius: 8px; flex:1;" onclick="downloadBackup()">💾 Offline Backup</button>
+                <div class="upload-btn-wrapper" style="flex:1;">
+                    <button class="btn-upload" style="background-color: #f39c12; padding: 12px 20px; border-radius: 8px; width:100%;">📂 Restore</button>
+                    <input type="file" accept=".json" onchange="uploadBackup(event)">
+                </div>
+            </div>
+        </div>
+        <div class="dashboard-cards">
+            <div class="card card-emp" onclick="openTab(null, 'EmpMaster')" style="cursor:pointer;"><h3>Registered Employees</h3><p id="dashEmpCount">0</p></div>
+            <div class="card card-att" onclick="openTab(null, 'Attendance')" style="cursor:pointer;"><h3>Attendance Logs</h3><p id="dashAttCount">0</p></div>
+            <div class="card card-ledg" onclick="openTab(null, 'Material')" style="cursor:pointer;"><h3>Stock Items</h3><p id="dashLedgerCount">0</p></div>
+            <div class="card card-exp" onclick="openTab(null, 'Account')" style="cursor:pointer;"><h3>Account Logs</h3><p id="dashExpCount">0</p></div>
+        </div>
+    </div>
+
+    <!-- 2. EMPLOYEE MASTER -->
+    <div id="EmpMaster" class="tab-content">
+        <div class="dash-header">
+            <h2 style="color:var(--primary); margin:0;">Employee Master Database</h2>
+            <div class="tab-export-bar">
+                <button class="pdf-btn" onclick="generatePDF('empMasterTable', 'Employee Master Report')">📄 Download PDF</button>
+                <button class="excel-btn" onclick="generateExcel('empMasterTable', 'Employee Master Report')">📊 Export Excel</button>
+            </div>
+        </div>
+        <div class="form-group">
+            <input type="text" id="masterName" placeholder="Employee Name">
+            <input type="number" id="masterSalary" step="any" placeholder="Monthly Salary (₹)">
+            <button class="btn-action" onclick="addEmployee()">Add Employee</button>
+            
+            <button class="btn-download" onclick="downloadMasterFormat()">📥 Format</button>
+            <div class="upload-btn-wrapper">
+                <button class="btn-upload">📤 Upload Excel</button>
+                <input type="file" accept=".xlsx, .xls" onchange="uploadMasterExcel(event)">
+            </div>
+            
+            <button class="btn-erase" onclick="eraseTabData('emp')">🗑️ Clear Data</button>
+        </div>
+        <div class="table-container">
+            <table id="empMasterTable">
+                <thead><tr><th>Emp ID</th><th>Employee Name</th><th>Monthly Salary (₹)</th><th>Actions</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 3. ATTENDANCE -->
+    <div id="Attendance" class="tab-content">
+        <div class="form-group" style="background:var(--white); padding:15px; border-radius:8px; border-left:4px solid var(--success);">
+            <h3 style="margin:0 0 10px 0; color:var(--primary);">📋 Filter & Export:</h3>
+            <select id="filterEmp" onchange="renderAttendanceTable()" style="font-weight:bold;"><option value="ALL">-- All Employees --</option></select>
+            <input type="month" id="filterMonth" onchange="renderAttendanceTable()" style="font-weight:bold;">
+            <button class="btn-action" onclick="clearFilters()" style="background:#7f8c8d;">Clear Filter</button>
+            
+            <button class="pdf-btn" onclick="generatePDF('attTable', 'Attendance Report')">📄 PDF</button>
+            <button class="excel-btn" onclick="generateExcel('attTable', 'Attendance Report')">📊 Excel</button>
+            <button class="btn-erase" onclick="eraseTabData('att')">🗑️ Clear Log</button>
+        </div>
+
+        <div id="empSummaryBox" class="summary-box"></div>
+
+        <div class="form-group">
+            <label>Select Emp:</label> <select id="attEmpDropdown"><option value="">-- Choose --</option></select>
+            <label>Date:</label><input type="date" id="attDate" onchange="checkSunday()">
+            <label id="sandwichLabel" style="display:none; color:white; font-weight:bold; background:var(--danger); padding:8px 12px; border-radius: 5px;">
+                <input type="checkbox" id="sandwichCheck" checked> Sat/Mon Present?
+            </label>
+            <label>In:</label> <input type="time" id="inTime" value="09:00">
+            <label>Out:</label> <input type="time" id="outTime" value="17:30">
+            <button class="btn-action" onclick="addAttendance()">➕ Add Duty</button>
+            
+            <button class="btn-download" onclick="downloadAttendanceFormat()">📥 Download Format</button>
+            <div class="upload-btn-wrapper">
+                <button class="btn-upload">📤 Bulk Upload Excel</button>
+                <input type="file" accept=".xlsx, .xls" onchange="uploadAttendanceExcel(event)">
+            </div>
+        </div>
+        
+        <div class="table-container">
+            <table id="attTable">
+                <thead><tr><th>Date</th><th>Name</th><th>In</th><th>Out</th><th>Total Hrs</th><th>Lunch Cut</th><th>Net Hrs</th><th>Basic Duty</th><th>OT (Hrs)</th><th>Late (Hrs)</th><th>Remark</th><th>Action</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 4. SALARY -->
+    <div id="Salary" class="tab-content">
+        <div class="dash-header">
+            <div><h2 style="margin:0; color:var(--primary);">Salary Processing Engine</h2></div>
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap: wrap;">
+                <label style="font-weight:bold; color:var(--primary);">Month:</label>
+                <input type="month" id="salaryMonthFilter" onchange="renderSalaryTable()" style="padding:8px; border-radius:5px; border:1px solid var(--border); font-weight:bold;">
+                <label style="font-weight:bold; color:var(--primary);">Days:</label>
+                <input type="number" id="globalMonthDays" value="30" onchange="renderSalaryTable()" style="width:60px; padding:8px; border-radius:5px; border:1px solid var(--border); font-weight:bold; font-size:16px;">
+                <button class="btn-action" style="background:var(--success); padding: 12px; font-size: 14px;" onclick="carryForwardBalances()">🔄 Carry Forward</button>
+                
+                <button class="pdf-btn" onclick="generatePDF('salaryTable', 'Salary Report')">📄 PDF</button>
+                <button class="excel-btn" onclick="generateExcel('salaryTable', 'Salary Report')">📊 Excel</button>
+                <button class="btn-erase" onclick="eraseTabData('salary')">🗑️ Clear Bal</button>
+            </div>
+        </div>
+        <div class="table-container">
+            <table id="salaryTable">
+                <thead>
+                    <tr>
+                        <th>Name</th><th>Earned Duties</th><th>OT (Hrs)</th><th>Late (Hrs)</th><th>Gross (₹)</th><th>Late Deduct (₹)</th>
+                        <th style="background:#34495e; color:white;">Prev Bal (₹)</th><th style="background:#e67e22; color:white;">Advance (₹)</th>
+                        <th style="background:#27ae60; color:white;">Net Pay (₹)</th><th style="background:#8e44ad; color:white;">Paid (₹)</th>
+                        <th style="background:#2C3E50; color:white;">Balance (₹)</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 5. MATERIAL LEDGER -->
+    <div id="Material" class="tab-content">
+        <div class="form-group" style="background:var(--white); padding:15px; border-radius:8px; border-left:4px solid var(--info);">
+            <h3 style="margin:0 0 10px 0; color:var(--primary);">📋 Stock Filter & Export:</h3>
+            <label>Entry Type:</label>
+            <select id="filterMatType" onchange="renderMaterialLog()" style="font-weight:bold;">
+                <option value="ALL">-- All Types --</option>
+                <option value="inward">Inward (+)</option>
+                <option value="outward">Outward (-)</option>
+                <option value="rejection">Rejection</option>
+            </select>
+            
+            <button class="pdf-btn" onclick="generatePDF('materialLogTable', 'Material Stock Report', 'filterMatType')">📄 PDF Report</button>
+            <button class="excel-btn" onclick="generateExcel('materialLogTable', 'Material Stock Report', 'filterMatType')">📊 Excel Report</button>
+        </div>
+
+        <div class="form-group" style="background: #eef2f3; border-left: 4px solid var(--primary);">
+            <input type="date" id="mDate">
+            <input type="text" id="mRef" placeholder="Challan/Ref No">
+            <input list="dynamicMaterialHeads" id="mHead" placeholder="Type / Select Material" style="font-weight:bold;">
+            <datalist id="dynamicMaterialHeads"></datalist>
+            <select id="mType" style="font-weight:bold;">
+                <option value="inward">Inward (+ Aaya)</option>
+                <option value="outward">Outward (- Gaya)</option>
+                <option value="rejection">Rejection (+ Wapas Aaya)</option>
+            </select>
+            <input type="number" step="any" id="mQty" placeholder="Qty" style="font-weight:bold;">
+            <button class="btn-action" onclick="addMaterialStock()" style="background:#2C3E50;">💾 Save Stock</button>
+            <button class="btn-erase" onclick="eraseTabData('mat')">🗑️ Clear Stock</button>
+        </div>
+        
+        <div class="table-container">
+            <table id="materialLogTable">
+                <thead><tr><th>Date</th><th>Ref No</th><th>Material Head</th><th>Type</th><th>Qty</th><th>Action</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <div style="margin-top: 30px;">
+            <div class="dash-header">
+                <h3 style="color:var(--primary); border-bottom:2px solid var(--accent); padding-bottom:5px; margin:0;">📦 Material Stock Summary</h3>
+                <div class="tab-export-bar" style="margin:0;">
+                    <button class="pdf-btn" onclick="generatePDF('materialSummaryTable', 'Material Summary Report')">📄 PDF</button>
+                    <button class="excel-btn" onclick="generateExcel('materialSummaryTable', 'Material Summary Report')">📊 Excel</button>
+                </div>
+            </div>
+            <div class="table-container">
+                <table id="materialSummaryTable">
+                    <thead><tr><th>Material Head</th><th>Opening Bal</th><th style="color:var(--success)">Total Inward (+)</th><th style="color:var(--info)">Gross Outward</th><th style="color:var(--highlight)">Rejection Received</th><th style="color:var(--danger)">Net Dispatch (-)</th><th style="background:#2C3E50; color:white;">Closing Stock (=)</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. ACCOUNTING LEDGER -->
+    <div id="Account" class="tab-content">
+        <div style="background: #e8f8f5; border: 2px solid var(--success); border-radius: 8px; padding: 20px; margin-bottom: 30px; box-shadow: var(--shadow);">
+            <div class="dash-header">
+                <h3 style="margin: 0; color: var(--success);">🏭 Dispatch Revenue Calculator</h3>
+                <div class="tab-export-bar" style="margin:0;">
+                    <button class="pdf-btn" onclick="generatePDF('dispatchValueTable', 'Revenue Report')">📄 PDF</button>
+                    <button class="excel-btn" onclick="generateExcel('dispatchValueTable', 'Revenue Report')">📊 Excel</button>
+                </div>
+            </div>
+            <div class="table-container" style="max-height: 250px;">
+                <table id="dispatchValueTable" style="margin-top:0;">
+                    <thead><tr><th>Material Head</th><th>Net Dispatched (Qty)</th><th>Set Rate (₹)</th><th style="background:#27ae60; color:white;">Total Value (₹)</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div style="text-align:right; margin-top:10px; font-size:20px;"><strong>Total Revenue: </strong> <span id="totalDispatchVal" style="color:var(--success); font-weight:900;">₹0.00</span></div>
+        </div>
+
+        <div class="grid-2">
+            <div>
+                <h3 style="color:var(--primary); border-bottom:2px solid var(--accent); padding-bottom:5px;">💸 Add Account Transaction</h3>
+                <div class="form-group" style="background: #fdf2e9; flex-direction: column; align-items: stretch; position: relative;">
+                    <input type="date" id="aDate">
+                    <input list="dynamicAccountHeads" id="aHead" placeholder="Expense/Account Head" style="font-weight:bold;">
+                    <datalist id="dynamicAccountHeads"></datalist>
+                    
+                    <input type="text" id="aParty" placeholder="Party / Supplier Name">
+                    <input type="text" id="aDetail" placeholder="Bill No / Details">
+                    
+                    <div style="display:flex; gap:10px;">
+                        <input type="number" step="any" id="aQty" placeholder="Qty" value="1" oninput="calcAccount()" style="flex:1;">
+                        <input type="number" step="any" id="aRate" placeholder="Rate (₹)" oninput="calcAccount()" style="flex:1;">
+                        <input type="number" step="any" id="aTotal" placeholder="Total (₹)" readonly style="flex:1.5; background:#eaeaea; font-weight:bold;">
+                    </div>
+                    <div style="display:flex; gap:10px;">
+                        <input type="number" step="any" id="aPaid" placeholder="Paid Amt (₹)" oninput="calcAccount()" style="flex:1; border-color:var(--success);">
+                        <input type="number" step="any" id="aDue" placeholder="Pending Due (₹)" readonly style="flex:1.5; background:#eaeaea; font-weight:bold; color:var(--danger);">
+                    </div>
+                    <button class="btn-action" onclick="addAccountEntry()" style="background:#e67e22; width:100%;">💾 Save to Account</button>
+                    <button class="btn-erase" onclick="eraseTabData('acc')" style="position:static; margin-top:10px;">🗑️ Clear Acc Data</button>
+                </div>
+            </div>
+
+            <div>
+                <div class="dash-header" style="align-items:baseline;">
+                    <h3 style="color:var(--primary); border-bottom:2px solid var(--accent); padding-bottom:5px; margin:0;">📒 Party Khata</h3>
+                    <button class="pdf-btn" onclick="generatePDF('partyKhataTable', 'Party Khata Report')" style="padding: 5px 10px; font-size:12px;">📄 PDF</button>
+                </div>
+                <div class="table-container">
+                    <table id="partyKhataTable" style="margin-top:0;">
+                        <thead><tr><th>Party Name</th><th>Total Bill (₹)</th><th style="color:var(--success)">Paid (₹)</th><th style="background:#e74c3c; color:white;">Pending Due (₹)</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div style="margin-top:20px;">
+            <div class="dash-header" style="margin-bottom:5px;">
+                <h3 style="margin:0; color:var(--primary);">🧾 All Account Transactions Log</h3>
+                <div class="tab-export-bar" style="margin:0;">
+                    <button class="pdf-btn" onclick="generatePDF('accountLogTable', 'Accounting Ledger Report')">📄 PDF</button>
+                    <button class="excel-btn" onclick="generateExcel('accountLogTable', 'Accounting Ledger Report')">📊 Excel</button>
+                </div>
+            </div>
+            <div class="table-container">
+                <table id="accountLogTable">
+                    <thead><tr><th>Date</th><th>Head</th><th>Party</th><th>Details</th><th>Qty</th><th>Rate(₹)</th><th>Total(₹)</th><th>Paid(₹)</th><th>Due(₹)</th><th>Action</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP ENGINE (FIREBASE CLOUD SYNC) -->
+    <script>
+        window.onerror = function(msg, url, line, col, error) {
+            document.getElementById('error-box').style.display = 'block';
+            document.getElementById('error-box').innerHTML += "Error: " + msg + " (Line: " + line + ")<br>";
+            return false;
+        };
+
+        try {
+            // ==========================================
+            // FIREBASE CLOUD CONFIGURATION
+            // ==========================================
+            const firebaseConfig = {
+              apiKey: "AIzaSyAGEhL_B-bTLLTb4t3PN-WWHAeVdTGd8WE",
+              authDomain: "m-safe-8a9cc.firebaseapp.com",
+              databaseURL: "https://m-safe-8a9cc-default-rtdb.firebaseio.com",
+              projectId: "m-safe-8a9cc",
+              storageBucket: "m-safe-8a9cc.firebasestorage.app",
+              messagingSenderId: "346114577715",
+              appId: "1:346114577715:web:4dfb0c40ee5e356f879a46"
+            };
+
+            if (!firebase.apps.length) {
+                firebase.initializeApp(firebaseConfig);
+            }
+            const db = firebase.database();
+
+            // ==========================================
+            // APP DATA VARIABLES
+            // ==========================================
+            let employeesList = []; let attendanceList = []; let materialStockLogs = []; let materialSummary = {}; let accountLogs = []; let partyAccounts = {}; let materialRates = {}; let savedMaterialHeads = ["Raw Material", "Finished MCB"]; let savedAccountHeads = ["Tea & Snacks", "Rent", "Banwai"];
+            let isInitialLoad = true;
+
+            // ==========================================
+            // LIVE SYNC LISTENER (READ FROM CLOUD)
+            // ==========================================
+            document.getElementById('cloud-sync-status').style.display = 'block';
+            db.ref('msafe_live_data').on('value', (snapshot) => {
+                const data = snapshot.val();
+                if (data) {
+                    employeesList = data.employees || [];
+                    attendanceList = data.attendance || [];
+                    materialStockLogs = data.materialLogs || [];
+                    materialSummary = data.materialSummary || {};
+                    accountLogs = data.accountLogs || [];
+                    partyAccounts = data.partyAccounts || {};
+                    materialRates = data.materialRates || {};
+                    savedMaterialHeads = data.savedMaterialHeads || ["Raw Material", "Finished MCB"];
+                    savedAccountHeads = data.savedAccountHeads || ["Tea & Snacks", "Rent", "Banwai"];
+                }
+                
+                refreshAllViews();
+
+                let statusEl = document.getElementById('cloud-sync-status');
+                statusEl.innerText = "🟢 Live Connected";
+                statusEl.style.background = "#2ecc71";
+                if(isInitialLoad) {
+                    setTimeout(() => { statusEl.style.display = 'none'; }, 3000);
+                    isInitialLoad = false;
+                }
+            });
+
+            // ==========================================
+            // SAVE TO CLOUD FUNCTION (WRITE TO CLOUD)
+            // ==========================================
+            function setSafeData() {
+                let statusEl = document.getElementById('cloud-sync-status');
+                statusEl.style.display = 'block';
+                statusEl.innerText = "🔄 Saving to Cloud...";
+                statusEl.style.background = "#e67e22";
+
+                db.ref('msafe_live_data').set({
+                    employees: employeesList,
+                    attendance: attendanceList,
+                    materialLogs: materialStockLogs,
+                    materialSummary: materialSummary,
+                    accountLogs: accountLogs,
+                    partyAccounts: partyAccounts,
+                    materialRates: materialRates,
+                    savedMaterialHeads: savedMaterialHeads,
+                    savedAccountHeads: savedAccountHeads
+                }).then(() => {
+                    statusEl.innerText = "✅ Saved";
+                    statusEl.style.background = "#2ecc71";
+                    setTimeout(() => { statusEl.style.display = 'none'; }, 1500);
+                }).catch(err => {
+                    console.error("Cloud Error:", err);
+                    statusEl.innerText = "🔴 Network Error!";
+                    statusEl.style.background = "#e74c3c";
+                });
+            }
+
+
+            window.openTab = function(evt, tabName) {
+                let tabcontent = document.getElementsByClassName("tab-content");
+                for (let i = 0; i < tabcontent.length; i++) tabcontent[i].style.display = "none";
+                let tablinks = document.getElementsByClassName("tablinks");
+                for (let i = 0; i < tablinks.length; i++) tablinks[i].className = tablinks[i].className.replace(" active", "");
+                document.getElementById(tabName).style.display = "block";
+                if(evt && evt.currentTarget) evt.currentTarget.className += " active";
+                if(tabName === 'Salary') renderSalaryTable();
+                if(tabName === 'Attendance') renderAttendanceTable();
+                if(tabName === 'Material') { renderMaterialLog(); renderMaterialSummary(); }
+                if(tabName === 'Account') { renderAccountLog(); renderPartyKhata(); renderDispatchRevenue(); }
+            };
+
+            window.factoryReset = function() { 
+                if(confirm("Kya aap poora data Cloud se delete karke app ko factory reset karna chahte hain?")) { 
+                    db.ref('msafe_live_data').remove().then(() => {
+                        alert("Cloud Data Cleared!"); window.location.reload(); 
+                    });
+                } 
+            };
+            
+            window.eraseTabData = function(type) {
+                if(!confirm("Warning: Is tab ka saara data Cloud se Delete ho jayega. Confirm?")) return;
+                if(type === 'emp') { employeesList = []; } 
+                else if(type === 'att') { attendanceList = []; } 
+                else if(type === 'salary') { employeesList.forEach(e => { e.prevBalance=0; e.advance=0; e.paidAmount=0; }); } 
+                else if(type === 'mat') { materialStockLogs = []; materialSummary = {}; } 
+                else if(type === 'acc') { accountLogs = []; partyAccounts = {}; }
+                setSafeData(); refreshAllViews(); alert("Data Erased from Cloud!");
+            };
+
+            // 🔥 SUPER ADVANCED PDF GENERATOR ENGINE
+            window.generatePDF = function(tableId, baseFilename, filterId = null) {
+                if(typeof html2pdf === 'undefined') return alert("PDF Engine Loading... Wait 5 seconds or check internet.");
+                
+                let originalTable = document.getElementById(tableId);
+                if(!originalTable) return alert("Table not found!");
+
+                let filename = baseFilename; 
+                let reportTitle = filename;
+                
+                if(filterId && document.getElementById(filterId)) {
+                    let filterVal = document.getElementById(filterId).value;
+                    if(filterVal !== "ALL" && filterVal !== "") {
+                        reportTitle = filterVal.toUpperCase() + " " + reportTitle;
+                        filename = filterVal + " " + filename;
+                    }
+                }
+
+                let orientation = document.getElementById('pdfOrientation').value;
+
+                let printDiv = document.createElement('div');
+                printDiv.style.padding = "30px";
+                printDiv.style.fontFamily = "sans-serif";
+                printDiv.style.background = "#fff";
+
+                printDiv.innerHTML = `
+                    <div style="text-align:center; margin-bottom:30px; border-bottom:3px solid #2C3E50; padding-bottom:15px;">
+                        <h1 style="color:#2C3E50; margin:0; font-size:36px; letter-spacing:3px;">M-SAFE</h1>
+                        <p style="margin:5px 0 0 0; font-weight:bold; color:#E67E22; font-size:16px;">A MUSK ENTERPRISES</p>
+                        <h3 style="color:#7f8c8d; margin-top:15px; font-size:20px; text-transform:uppercase; letter-spacing:1px;">${reportTitle}</h3>
+                        <p style="font-size:12px; margin:0; color:#555;">Date Generated: ${new Date().toLocaleDateString()}</p>
+                    </div>
+                `;
+
+                let clonedTable = originalTable.cloneNode(true);
+                clonedTable.style.width = "100%"; clonedTable.style.borderCollapse = "collapse";
+                
+                let headers = clonedTable.querySelectorAll('th');
+                let actionColIndex = -1;
+                headers.forEach((th, idx) => { if(th.innerText.toLowerCase().includes('action') || th.innerText.toLowerCase().includes('actions')) { actionColIndex = idx; } });
+
+                if(actionColIndex > -1) {
+                    let rows = clonedTable.querySelectorAll('tr');
+                    rows.forEach(row => { if(row.cells.length > actionColIndex) { row.deleteCell(actionColIndex); } });
+                }
+
+                clonedTable.querySelectorAll('th, td').forEach(cell => {
+                    if(cell.querySelector('input')) {
+                        cell.innerText = cell.querySelector('input').value;
+                    }
+                    cell.style.border = "1px solid #bdc3c7"; 
+                    cell.style.padding = "10px";
+                    cell.style.textAlign = "center"; 
+                    cell.style.fontSize = "12px";
+                });
+                clonedTable.querySelectorAll('th').forEach(cell => { cell.style.backgroundColor = "#2C3E50"; cell.style.color = "#FFFFFF"; });
+
+                printDiv.appendChild(clonedTable);
+
+                let opt = {
+                    margin:       0.4,
+                    filename:     filename + '.pdf',
+                    image:        { type: 'jpeg', quality: 0.98 },
+                    html2canvas:  { scale: 2 },
+                    jsPDF:        { unit: 'in', format: 'a4', orientation: orientation }
+                };
+
+                html2pdf().set(opt).from(printDiv).save();
+            };
+
+            // 📊 EXCEL GENERATOR ENGINE
+            window.generateExcel = function(tableId, baseFilename, filterId = null) {
+                if(typeof XLSX === 'undefined') return alert("Excel Engine Loading... Wait 5 seconds.");
+                
+                let filename = baseFilename;
+                if(filterId && document.getElementById(filterId)) {
+                    let filterVal = document.getElementById(filterId).value;
+                    if(filterVal !== "ALL" && filterVal !== "") {
+                        filename = filterVal + " " + filename;
+                    }
+                }
+
+                let originalTable = document.getElementById(tableId);
+                if(!originalTable) return alert("Table not found!");
+
+                let clonedTable = originalTable.cloneNode(true);
+                
+                clonedTable.querySelectorAll('td').forEach(cell => {
+                    if(cell.querySelector('input')) {
+                        cell.innerText = cell.querySelector('input').value;
+                    }
+                });
+
+                let headers = clonedTable.querySelectorAll('th');
+                let actionColIndex = -1;
+                headers.forEach((th, idx) => { if(th.innerText.toLowerCase().includes('action') || th.innerText.toLowerCase().includes('actions')) { actionColIndex = idx; } });
+
+                if(actionColIndex > -1) {
+                    let rows = clonedTable.querySelectorAll('tr');
+                    rows.forEach(row => { if(row.cells.length > actionColIndex) { row.deleteCell(actionColIndex); } });
+                }
+
+                let wb = XLSX.utils.table_to_book(clonedTable, {sheet: "Report"});
+                XLSX.writeFile(wb, filename + '.xlsx');
+            };
+
+            window.onload = function() {
+                let today = new Date(); let mm = (today.getMonth() + 1).toString().padStart(2, '0'); let yyyy = today.getFullYear();
+                let currentMonthStr = `${yyyy}-${mm}`; document.getElementById('filterMonth').value = currentMonthStr; document.getElementById('salaryMonthFilter').value = currentMonthStr;
+                refreshAllViews(); document.getElementById('attDate').valueAsDate = today; document.getElementById('mDate').valueAsDate = today; document.getElementById('aDate').valueAsDate = today; checkSunday(); updateDatalists();
+            };
+
+            function refreshAllViews() { renderMasterTable(); updateDropdowns(); renderAttendanceTable(); renderMaterialLog(); renderMaterialSummary(); renderAccountLog(); renderPartyKhata(); renderDispatchRevenue(); updateDashboardReports(); updateDatalists(); }
+            function updateDatalists() {
+                let mList = document.getElementById("dynamicMaterialHeads"); mList.innerHTML = ""; savedMaterialHeads.forEach(h => { let opt = document.createElement("option"); opt.value = h; mList.appendChild(opt); });
+                let aList = document.getElementById("dynamicAccountHeads"); aList.innerHTML = ""; savedAccountHeads.forEach(h => { let opt = document.createElement("option"); opt.value = h; aList.appendChild(opt); });
+            }
+            function updateDashboardReports() { document.getElementById('dashEmpCount').innerText = employeesList.length; document.getElementById('dashAttCount').innerText = attendanceList.length; document.getElementById('dashLedgerCount').innerText = Object.keys(materialSummary).length; document.getElementById('dashExpCount').innerText = accountLogs.length; }
+
+            window.downloadBackup = function() { const data = { emp: employeesList, att: attendanceList, mLog: materialStockLogs, mSum: materialSummary, aLog: accountLogs, pAcc: partyAccounts, mRates: materialRates, sm: savedMaterialHeads, sa: savedAccountHeads }; const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(data)); const anchor = document.createElement('a'); anchor.setAttribute("href", dataStr); anchor.setAttribute("download", "MSAFE_Full_Backup.json"); document.body.appendChild(anchor); anchor.click(); anchor.remove(); };
+            window.uploadBackup = function(event) { const file = event.target.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = function(e) { try { const data = JSON.parse(e.target.result); employeesList = data.emp || []; attendanceList = data.att || []; materialStockLogs = data.mLog || []; materialSummary = data.mSum || {}; accountLogs = data.aLog || []; partyAccounts = data.pAcc || {}; materialRates = data.mRates || {}; savedMaterialHeads = data.sm || []; savedAccountHeads = data.sa || []; setSafeData(); refreshAllViews(); alert("Offline Backup Restored to Cloud!"); } catch (error) { alert("Invalid File!"); } }; reader.readAsText(file); event.target.value = ""; };
+
+            // EMPLOYEE MASTER
+            function renderMasterTable() { let tbody = document.getElementById("empMasterTable").getElementsByTagName('tbody')[0]; tbody.innerHTML = ""; employeesList.forEach((emp, index) => { let row = tbody.insertRow(); row.innerHTML = `<td>${emp.id}</td><td><strong>${emp.name}</strong></td><td>₹${parseFloat(emp.monthlySalary).toFixed(2)}</td><td><button class="btn-edit" onclick="editEmployee(${index})">Edit</button><button class="btn-danger" onclick="deleteEmployee(${index})">Delete</button></td>`; }); }
+            function updateDropdowns() { let selectAdd = document.getElementById("attEmpDropdown"); let selectFilter = document.getElementById("filterEmp"); selectAdd.innerHTML = '<option value="">-- Choose Employee --</option>'; let currentFilter = selectFilter.value; selectFilter.innerHTML = '<option value="ALL">-- All Employees --</option>'; employeesList.forEach(emp => { let opt = document.createElement('option'); opt.value = emp.name; opt.innerText = emp.name; selectAdd.appendChild(opt); let opt2 = document.createElement('option'); opt2.value = emp.name; opt2.innerText = emp.name; selectFilter.appendChild(opt2); }); if(currentFilter && currentFilter !== "ALL") selectFilter.value = currentFilter; }
+            window.addEmployee = function() { let name = document.getElementById("masterName").value.trim(); let sal = document.getElementById("masterSalary").value; if(!name || !sal) return alert("Pura Data Dalein!"); employeesList.push({ id: "M-EMP0" + (employeesList.length + 1), name: name, monthlySalary: sal, prevBalance: 0, advance: 0, paidAmount: 0 }); document.getElementById("masterName").value = ""; document.getElementById("masterSalary").value = ""; setSafeData(); refreshAllViews(); };
+            window.editEmployee = function(index) { let emp = employeesList[index]; let newName = prompt("Naya naam:", emp.name); if(!newName) return; let newSal = prompt("Nayi Salary (₹):", emp.monthlySalary); if(!newSal) return; employeesList[index].name = newName.trim(); employeesList[index].monthlySalary = newSal; setSafeData(); refreshAllViews(); };
+            window.deleteEmployee = function(index) { if(confirm("Delete karein?")) { employeesList.splice(index, 1); setSafeData(); refreshAllViews(); } };
+
+            // ATTENDANCE ENGINE
+            window.checkSunday = function() { let dateVal = document.getElementById('attDate').value; if(!dateVal) return; let [y, m, d] = dateVal.split('-'); let day = new Date(y, m - 1, d).getDay(); document.getElementById('sandwichLabel').style.display = (day === 0) ? 'inline-flex' : 'none'; };
+            window.clearFilters = function() { document.getElementById('filterEmp').value = "ALL"; let today = new Date(); let mm = (today.getMonth() + 1).toString().padStart(2, '0'); document.getElementById('filterMonth').value = `${today.getFullYear()}-${mm}`; renderAttendanceTable(); };
+            window.addAttendance = function() {
+                let name = document.getElementById('attEmpDropdown').value; let dateStr = document.getElementById('attDate').value; let inTime = document.getElementById('inTime').value; let outTime = document.getElementById('outTime').value;
+                if(!name || !inTime || !outTime) return alert("Employee aur Time dono select karein!"); 
+                let t1 = inTime.split(':'); let t2 = outTime.split(':'); let inHrs = parseInt(t1[0]) + parseInt(t1[1])/60; let outHrs = parseInt(t2[0]) + parseInt(t2[1])/60; if (outHrs < inHrs) outHrs += 24; 
+                let totalHrs = parseFloat((outHrs - inHrs).toFixed(2)); let lunchCut = 0.5; let netHrs = totalHrs > lunchCut ? parseFloat((totalHrs - lunchCut).toFixed(2)) : 0;
+                let basicDuty = 0; let otHrs = 0; let lateHrs = 0; let [y, m, d] = dateStr.split('-'); let isSunday = new Date(y, m - 1, d).getDay() === 0; let remark = "Regular";
+                if (isSunday) { if (document.getElementById('sandwichCheck').checked) { basicDuty = 1; if (totalHrs > lunchCut) { otHrs = netHrs; remark = "Sunday Double Duty"; } else remark = "Sunday Weekly Off"; } else { basicDuty = 0; if (totalHrs > lunchCut) { otHrs = netHrs; remark = "Sunday Worked (Only OT)"; } else remark = "Sunday Absent (Sandwich Fail)"; } } 
+                else { if (totalHrs >= 8.5) { basicDuty = 1; otHrs = parseFloat((totalHrs - 8.5).toFixed(2)); remark = otHrs > 0 ? "OT Done" : "Full Duty"; } else if (totalHrs > 0) { basicDuty = 1; lateHrs = parseFloat((8.0 - netHrs).toFixed(2)); remark = "Short Duty / Late"; } else { basicDuty = 0; remark = "Absent"; } }
+                let log = { date: dateStr, name: name.trim(), inTime: inTime, outTime: outTime, totalHrs: totalHrs, lunchCut: 0.5, netHrs: netHrs, basicDuty: basicDuty, otHrs: otHrs, lateHrs: lateHrs, remark: remark, isSunday: isSunday }; attendanceList.unshift(log); setSafeData(); refreshAllViews();
+            };
+            window.deleteAttendance = function(index) { if(confirm("Delete record?")) { attendanceList.splice(index, 1); setSafeData(); refreshAllViews(); } };
+            window.renderAttendanceTable = function() {
+                let tbody = document.getElementById("attTable").getElementsByTagName('tbody')[0]; tbody.innerHTML = ""; let filterEmp = document.getElementById('filterEmp').value; let filterMonth = document.getElementById('filterMonth').value; let sumBasic = 0, sumOT = 0, sumLate = 0; let actualIndex = -1; 
+                attendanceList.forEach((log) => { actualIndex++; if (filterEmp !== "ALL" && log.name.toLowerCase() !== filterEmp.toLowerCase()) return; if (filterMonth && !log.date.startsWith(filterMonth)) return; sumBasic += (log.basicDuty || 0); sumOT += (log.otHrs || 0); sumLate += (log.lateHrs || 0); let row = tbody.insertRow(); if(log.isSunday) row.className = "sunday-highlight"; row.innerHTML = `<td>${log.date}</td><td><strong>${log.name}</strong></td><td>${log.inTime}</td><td>${log.outTime}</td><td>${log.totalHrs.toFixed(2)}</td><td style="color:var(--danger);">-0.5</td><td><strong>${log.netHrs.toFixed(2)}</strong></td><td>${log.basicDuty >= 1 ? '1' : log.basicDuty.toFixed(2)}</td><td style="color:var(--success); font-weight:bold;">${(log.otHrs || 0).toFixed(2)}</td><td style="color:var(--danger); font-weight:bold;">${(log.lateHrs || 0).toFixed(2)}</td><td>${log.remark}</td><td><button class="btn-danger" style="padding:2px 8px;" onclick="deleteAttendance(${actualIndex})">X</button></td>`; });
+                let summaryBox = document.getElementById('empSummaryBox');
+                if(filterEmp !== "ALL" && filterMonth) { summaryBox.style.display = "flex"; let monthName = new Date(filterMonth + "-01").toLocaleString('default', { month: 'long', year: 'numeric' }); summaryBox.innerHTML = `<div><strong>Selected Employee:</strong> <span class="summary-val" style="color:var(--primary);">${filterEmp}</span></div><div><strong>Month:</strong> <span class="summary-val">${monthName}</span></div><div><strong>Total Basic Duties:</strong> <span class="summary-val" style="color:var(--primary);">${sumBasic.toFixed(2)}</span></div><div><strong>Total OT (Hrs):</strong> <span class="summary-val" style="color:var(--success);">${sumOT.toFixed(2)}</span></div><div><strong>Total Late/Short (Hrs):</strong> <span class="summary-val" style="color:var(--danger);">${sumLate.toFixed(2)}</span></div>`; } else { summaryBox.style.display = "none"; }
+            };
+
+            window.renderSalaryTable = function() {
+                let tbody = document.getElementById("salaryTable").getElementsByTagName('tbody')[0]; tbody.innerHTML = ""; let daysInMonth = parseInt(document.getElementById('globalMonthDays').value) || 30; let filterMonth = document.getElementById('salaryMonthFilter').value;
+                employeesList.forEach((emp, index) => {
+                    let row = tbody.insertRow(); let monthly = parseFloat(emp.monthlySalary); let perDay = monthly / daysInMonth; let perHour = perDay / 8; let basicDutiesDone = 0; let otHoursDone = 0; let lateHoursDone = 0;
+                    attendanceList.forEach(log => { if(log.name.toLowerCase() === emp.name.toLowerCase() && (!filterMonth || log.date.startsWith(filterMonth))) { basicDutiesDone += (log.basicDuty || 0); otHoursDone += (log.otHrs || 0); lateHoursDone += (log.lateHrs || 0); } });
+                    let gross = (basicDutiesDone * perDay) + (otHoursDone * perHour); let lateDeduct = (lateHoursDone * perHour); emp.prevBalance = emp.prevBalance || 0; emp.advance = emp.advance || 0; emp.paidAmount = emp.paidAmount || 0;
+                    let netPayable = gross - lateDeduct + parseFloat(emp.prevBalance) - parseFloat(emp.advance); let closingBal = netPayable - parseFloat(emp.paidAmount); let balColor = closingBal < 0 ? 'var(--danger)' : (closingBal > 0 ? 'var(--primary)' : 'var(--success)'); let hiddenIds = `<span id="gross_${index}" style="display:none;">${gross}</span><span id="late_${index}" style="display:none;">${lateDeduct}</span>`;
+                    row.innerHTML = `<td><strong>${emp.name}</strong>${hiddenIds}</td><td style="font-weight:bold;">${basicDutiesDone.toFixed(2)}</td><td style="font-weight:bold; color:var(--success);">${otHoursDone.toFixed(2)}</td><td style="font-weight:bold; color:var(--danger);">${lateHoursDone.toFixed(2)}</td><td style="font-weight:bold;">₹${gross.toFixed(2)}</td><td style="font-weight:bold; color:var(--danger);">-₹${lateDeduct.toFixed(2)}</td><td><input type="number" step="any" id="prev_${index}" value="${emp.prevBalance}" oninput="updateSalaryRow(${index})" class="input-mini"></td><td><input type="number" step="any" id="adv_${index}" value="${emp.advance}" oninput="updateSalaryRow(${index})" class="input-mini" style="border-color:#e67e22;"></td><td style="font-weight:bold; color:#27ae60; font-size:15px;" id="net_${index}">₹${netPayable.toFixed(2)}</td><td><input type="number" step="any" id="paid_${index}" value="${emp.paidAmount}" oninput="updateSalaryRow(${index})" class="input-mini" style="border-color:#8e44ad;"></td><td style="font-weight:bold; color:${balColor}; font-size:16px;" id="close_${index}">₹${closingBal.toFixed(2)}</td>`;
+                });
+            };
+            window.updateSalaryRow = function(index) {
+                let prev = parseFloat(document.getElementById('prev_'+index).value) || 0; let adv = parseFloat(document.getElementById('adv_'+index).value) || 0; let paid = parseFloat(document.getElementById('paid_'+index).value) || 0; let gross = parseFloat(document.getElementById('gross_'+index).innerText) || 0; let lateDeduct = parseFloat(document.getElementById('late_'+index).innerText) || 0;
+                let net = gross - lateDeduct + prev - adv; let closing = net - paid; document.getElementById('net_'+index).innerText = '₹' + net.toFixed(2); document.getElementById('close_'+index).innerText = '₹' + closing.toFixed(2); document.getElementById('close_'+index).style.color = closing < 0 ? 'var(--danger)' : (closing > 0 ? 'var(--primary)' : 'var(--success)');
+                employeesList[index].prevBalance = prev; employeesList[index].advance = adv; employeesList[index].paidAmount = paid; setSafeData();
+            };
+            window.carryForwardBalances = function() { if(confirm("Carry Forward karna chahte hain?")) { employeesList.forEach((emp, index) => { let closingRaw = document.getElementById('close_'+index).innerText.replace('₹',''); emp.prevBalance = parseFloat(closingRaw) || 0; emp.advance = 0; emp.paidAmount = 0; }); setSafeData(); renderSalaryTable(); alert("Balance aage bhejh diya gaya hai."); } };
+
+            // PURE MATERIAL ENGINE (NEW FILTER ADDED)
+            window.addMaterialStock = function() {
+                let lDate = document.getElementById('mDate').value; let lRef = document.getElementById('mRef').value || "-"; let lMat = document.getElementById('mHead').value.trim(); let lType = document.getElementById('mType').value; let lQty = parseFloat(document.getElementById('mQty').value);
+                if(!lMat || isNaN(lQty) || lQty <= 0) return alert("Material Head aur Qty bharna zaroori hai.");
+                if(!savedMaterialHeads.includes(lMat)) { savedMaterialHeads.push(lMat); updateDatalists(); }
+                let log = { date: lDate, ref: lRef, mat: lMat, type: lType, qty: lQty }; materialStockLogs.unshift(log);
+                if (!materialSummary[lMat]) materialSummary[lMat] = { inward: 0, outward: 0, rejection: 0 };
+                if (lType === 'inward') materialSummary[lMat].inward += lQty; if (lType === 'outward') materialSummary[lMat].outward += lQty; if (lType === 'rejection') materialSummary[lMat].rejection += lQty;
+                document.getElementById('mRef').value = ""; document.getElementById('mQty').value = ""; setSafeData(); refreshAllViews();
+            };
+            window.deleteMaterialStock = function(index) {
+                if(!confirm("Stock entry delete karein?")) return; let log = materialStockLogs[index];
+                if (log.type === 'inward') materialSummary[log.mat].inward -= log.qty; if (log.type === 'outward') materialSummary[log.mat].outward -= log.qty; if (log.type === 'rejection') materialSummary[log.mat].rejection -= log.qty;
+                materialStockLogs.splice(index, 1); setSafeData(); refreshAllViews();
+            };
+            window.renderMaterialLog = function() {
+                let tbody = document.getElementById("materialLogTable").getElementsByTagName('tbody')[0]; tbody.innerHTML = "";
+                let fType = document.getElementById('filterMatType').value;
+                let actualIndex = -1;
+                materialStockLogs.forEach((log) => {
+                    actualIndex++;
+                    if(fType !== "ALL" && log.type !== fType) return;
+                    let row = tbody.insertRow();
+                    let color = log.type === 'inward' ? 'var(--success)' : (log.type === 'outward' ? 'var(--info)' : 'var(--highlight)');
+                    row.innerHTML = `<td>${log.date}</td><td>${log.ref}</td><td><strong>${log.mat}</strong></td><td style="color:${color}; text-transform:capitalize; font-weight:bold;">${log.type}</td><td style="font-weight:bold;">${log.qty}</td><td><button class="btn-danger" style="padding:2px 8px;" onclick="deleteMaterialStock(${actualIndex})">X</button></td>`;
+                });
+            }
+            function renderMaterialSummary() {
+                let tbodyMat = document.getElementById("materialSummaryTable").getElementsByTagName('tbody')[0]; tbodyMat.innerHTML = "";
+                for (let mat in materialSummary) { let data = materialSummary[mat]; let opening = data.opening || 0; let netOutward = (data.outward || 0) - (data.rejection || 0); let closing = opening + (data.inward || 0) - netOutward; tbodyMat.insertRow().innerHTML = `<td><strong>${mat}</strong></td><td>${opening}</td><td style="color:var(--success); font-weight:bold;">+ ${data.inward || 0}</td><td style="color:var(--info); font-weight:bold;">${data.outward || 0}</td><td style="color:var(--highlight); font-weight:bold;">${data.rejection || 0}</td><td style="color:var(--danger); font-weight:bold;">- ${netOutward}</td><td style="background:#f1f2f6; font-weight:bold; font-size:16px;">${closing}</td>`; }
+            }
+
+            window.calcAccount = function() { let qty = parseFloat(document.getElementById('aQty').value) || 0; let rate = parseFloat(document.getElementById('aRate').value) || 0; let total = qty * rate; document.getElementById('aTotal').value = total.toFixed(2); let paid = parseFloat(document.getElementById('aPaid').value) || 0; document.getElementById('aDue').value = (total - paid).toFixed(2); };
+            window.addAccountEntry = function() {
+                let date = document.getElementById('aDate').value; let head = document.getElementById('aHead').value.trim(); let party = document.getElementById('aParty').value.trim(); let detail = document.getElementById('aDetail').value.trim(); let qty = parseFloat(document.getElementById('aQty').value) || 0; let rate = parseFloat(document.getElementById('aRate').value) || 0; let paid = parseFloat(document.getElementById('aPaid').value) || 0; let total = qty * rate; let due = total - paid;
+                if(!head || !party) return alert("Account Head aur Party ka naam zaroori hai.");
+                if(!savedAccountHeads.includes(head)) { savedAccountHeads.push(head); updateDatalists(); }
+                accountLogs.unshift({ date: date, head: head, party: party, detail: detail, qty: qty, rate: rate, total: total, paid: paid, due: due });
+                if (!partyAccounts[party]) partyAccounts[party] = { totalBilled: 0, totalPaid: 0, balanceDue: 0 };
+                partyAccounts[party].totalBilled += total; partyAccounts[party].totalPaid += paid; partyAccounts[party].balanceDue += due;
+                document.getElementById('aDetail').value = ""; document.getElementById('aPaid').value = ""; calcAccount(); setSafeData(); refreshAllViews();
+            };
+            window.deleteAccountEntry = function(index) {
+                if(!confirm("Transaction delete karein?")) return; let log = accountLogs[index];
+                if (partyAccounts[log.party]) { partyAccounts[log.party].totalBilled -= log.total; partyAccounts[log.party].totalPaid -= log.paid; partyAccounts[log.party].balanceDue -= log.due; }
+                accountLogs.splice(index, 1); setSafeData(); refreshAllViews();
+            };
+            function renderAccountLog() { let tbody = document.getElementById("accountLogTable").getElementsByTagName('tbody')[0]; tbody.innerHTML = ""; accountLogs.forEach((log, index) => { tbody.insertRow().innerHTML = `<td>${log.date}</td><td><strong>${log.head}</strong></td><td><strong>${log.party}</strong></td><td>${log.detail}</td><td>${log.qty}</td><td>₹${log.rate.toFixed(2)}</td><td><strong>₹${log.total.toFixed(2)}</strong></td><td style="color:var(--success);">₹${log.paid.toFixed(2)}</td><td style="color:var(--danger); font-weight:bold;">₹${log.due.toFixed(2)}</td><td><button class="btn-danger" style="padding:2px 8px;" onclick="deleteAccountEntry(${index})">X</button></td>`; }); }
+            function renderPartyKhata() { let tbodyParty = document.getElementById("partyKhataTable").getElementsByTagName('tbody')[0]; tbodyParty.innerHTML = ""; for (let p in partyAccounts) { let acc = partyAccounts[p]; tbodyParty.insertRow().innerHTML = `<td><strong>${p}</strong></td><td>₹${acc.totalBilled.toFixed(2)}</td><td style="color:var(--success); font-weight:bold;">₹${acc.totalPaid.toFixed(2)}</td><td style="color:var(--danger); font-weight:bold;">₹${acc.balanceDue.toFixed(2)}</td>`; } }
+            window.renderDispatchRevenue = function() {
+                let tbody = document.getElementById("dispatchValueTable").getElementsByTagName('tbody')[0]; tbody.innerHTML = ""; let masterTotal = 0;
+                for (let mat in materialSummary) {
+                    let data = materialSummary[mat]; let netDispatch = (data.outward || 0) - (data.rejection || 0); 
+                    if(netDispatch > 0) { let rate = materialRates[mat] || 0; let totalVal = netDispatch * rate; masterTotal += totalVal; tbody.insertRow().innerHTML = `<td><strong>${mat}</strong></td><td style="font-weight:bold;">${netDispatch}</td><td><input type="number" step="any" value="${rate}" oninput="updateDispatchRate('${mat}', this.value)" class="input-mini"></td><td style="color:var(--success); font-weight:bold; font-size:16px;">₹${totalVal.toFixed(2)}</td>`; }
+                } document.getElementById('totalDispatchVal').innerText = "₹" + masterTotal.toFixed(2);
+            };
+            window.updateDispatchRate = function(mat, rateVal) { materialRates[mat] = parseFloat(rateVal) || 0; setSafeData(); renderDispatchRevenue(); };
+
+            // LAZY LOAD HEAVY SCRIPTS (To prevent blocking)
+            setTimeout(function() {
+                let s1 = document.createElement('script'); s1.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"; document.body.appendChild(s1);
+            }, 1000);
+
+            window.downloadMasterFormat = function() { if(typeof XLSX === 'undefined') return alert("Excel library loading... wait 5 sec."); const ws = XLSX.utils.aoa_to_sheet([["Employee Name", "Monthly Salary"]]); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "MasterFormat"); XLSX.writeFile(wb, "Employee_Master_Format.xlsx"); };
+            window.uploadMasterExcel = function(event) {
+                if(typeof XLSX === 'undefined') return alert("Excel library loading... wait 5 sec."); const file = event.target.files[0]; if (!file) return; const reader = new FileReader();
+                reader.onload = function(e) { const workbook = XLSX.read(new Uint8Array(e.target.result), {type: 'array'}); const json = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]); json.forEach(row => { let name = row["Employee Name"]; let sal = row["Monthly Salary"]; if(name && sal) employeesList.push({ id: "M-EMP0" + (employeesList.length + 1), name: name.trim(), monthlySalary: sal, prevBalance: 0, advance: 0, paidAmount: 0 }); }); setSafeData(); refreshAllViews(); alert("Master Data Uploaded!"); }; reader.readAsArrayBuffer(file); event.target.value = ""; 
+            };
+            window.downloadAttendanceFormat = function() { if(typeof XLSX === 'undefined') return alert("Excel library loading..."); const ws = XLSX.utils.aoa_to_sheet([["Date (YYYY-MM-DD)", "Employee Name", "In Time", "Out Time"]]); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "AttendanceFormat"); XLSX.writeFile(wb, "Attendance_Upload_Format.xlsx"); };
+            function formatExcelDate(dateVal) { if (!dateVal) return new Date().toISOString().split('T')[0]; if (dateVal instanceof Date) { let y = dateVal.getFullYear(); let m = (dateVal.getMonth() + 1).toString().padStart(2, '0'); let d = dateVal.getDate().toString().padStart(2, '0'); return `${y}-${m}-${d}`; } if (typeof dateVal === 'number') { let dateObj = new Date(Math.round((dateVal - 25569) * 86400 * 1000)); let y = dateObj.getFullYear(); let m = (dateObj.getMonth() + 1).toString().padStart(2, '0'); let d = dateObj.getDate().toString().padStart(2, '0'); return `${y}-${m}-${d}`; } let timeStr = dateVal.toString().trim(); let dateObj = new Date(timeStr); if (!isNaN(dateObj.getTime())) { let y = dateObj.getFullYear(); let m = (dateObj.getMonth() + 1).toString().padStart(2, '0'); let d = dateObj.getDate().toString().padStart(2, '0'); return `${y}-${m}-${d}`; } return new Date().toISOString().split('T')[0]; }
+            function formatExcelTime(timeVal) { if (timeVal == null || timeVal === "") return "00:00"; if (timeVal instanceof Date) { let h = timeVal.getHours(); let m = timeVal.getMinutes(); return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`; } if (typeof timeVal === 'number') { let totalSecs = Math.round(timeVal * 24 * 60 * 60); let h = Math.floor(totalSecs / 3600); let m = Math.floor((totalSecs % 3600) / 60); return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`; } let timeStr = timeVal.toString().trim(); let match = timeStr.match(/(\d{1,2})[\.:;](\d{2})/); if (match) { let h = parseInt(match[1]); let m = match[2]; if (timeStr.toLowerCase().includes('pm') && h < 12) h += 12; if (timeStr.toLowerCase().includes('am') && h === 12) h = 0; return `${h.toString().padStart(2, '0')}:${m}`; } return "00:00"; }
+            
+            window.uploadAttendanceExcel = function(event) {
+                if(typeof XLSX === 'undefined') return alert("Excel library loading..."); const file = event.target.files[0]; if (!file) return; const reader = new FileReader();
+                reader.onload = function(e) {
+                    const workbook = XLSX.read(new Uint8Array(e.target.result), {type: 'array', cellDates: true}); const json = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]); let successCount = 0;
+                    json.forEach(row => {
+                        let empName = (row["Employee Name"] || row["Name"] || "").toString().trim();
+                        if(empName) {
+                            let dateStr = formatExcelDate(row["Date (YYYY-MM-DD)"] || row["Date"]); let rawIn = row["In Time (HH:MM)"] || row["In Time"] || row["In"] || row["IN"]; let rawOut = row["Out Time (HH:MM)"] || row["Out Time"] || row["Out"] || row["OUT"];
+                            let inTime = formatExcelTime(rawIn); let outTime = formatExcelTime(rawOut); let t1 = inTime.split(':'); let t2 = outTime.split(':'); let inHrs = parseInt(t1[0]) + parseInt(t1[1])/60; let outHrs = parseInt(t2[0]) + parseInt(t2[1])/60; if (outHrs < inHrs) outHrs += 24; 
+                            let totalHrs = parseFloat((outHrs - inHrs).toFixed(2)); let lunchCut = 0.5; let netHrs = totalHrs > lunchCut ? parseFloat((totalHrs - lunchCut).toFixed(2)) : 0; let basicDuty = 0; let otHrs = 0; let lateHrs = 0; let [y, m, d] = dateStr.split('-'); let isSunday = new Date(y, m - 1, d).getDay() === 0; let remark = "Regular";
+                            if (isSunday) { basicDuty = 1; if (totalHrs > lunchCut) { otHrs = netHrs; remark = "Sunday Double Duty"; } else remark = "Sunday Weekly Off"; } 
+                            else { if (totalHrs >= 8.5) { basicDuty = 1; otHrs = parseFloat((totalHrs - 8.5).toFixed(2)); remark = otHrs > 0 ? "OT Done" : "Full Duty"; } else if (totalHrs > 0) { basicDuty = 1; lateHrs = parseFloat((8.0 - netHrs).toFixed(2)); remark = "Short Duty / Late"; } else { basicDuty = 0; remark = "Absent"; } }
+                            let log = { date: dateStr, name: empName, inTime: inTime, outTime: outTime, totalHrs: totalHrs, lunchCut: 0.5, netHrs: netHrs, basicDuty: basicDuty, otHrs: otHrs, lateHrs: lateHrs, remark: remark, isSunday: isSunday }; attendanceList.unshift(log); successCount++;
+                        }
+                    });
+                    if(successCount > 0) alert(`Success! ${successCount} attendance entries uploaded.`); else alert("File khali hai ya galat format me hai."); setSafeData(); refreshAllViews();
+                }; reader.readAsArrayBuffer(file); event.target.value = "";
+            };
+        } catch(fatalError) {
+            document.getElementById('error-box').style.display = 'block';
+            document.getElementById('error-box').innerHTML = "FATAL ERROR: " + fatalError.message + "<br><button onclick='localStorage.clear(); location.reload();'>RESET APP</button>";
+        }
+    </script>
+</body>
+</html>
