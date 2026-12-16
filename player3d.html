@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ABRISTAN 3D Cricket Player Studio</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: #0b1220; color: #f1f5f9; height: 100dvh; display: flex; overflow: hidden; }
+
+    /* 3D Viewport */
+    #cricket3d-viewport { flex: 1; position: relative; height: 100dvh; min-height: 52dvh; }
+    #status-bar {
+      position: absolute; top: 12px; left: 12px; z-index: 10;
+      background: rgba(15, 23, 42, 0.86); backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 10px;
+      padding: 8px 12px; font-size: 12px; max-width: calc(100% - 24px); line-height: 1.4;
+    }
+    #hint-bar {
+      position: absolute; bottom: 10px; left: 12px; z-index: 10;
+      background: rgba(15, 23, 42, 0.75); border-radius: 8px;
+      padding: 6px 10px; font-size: 11px; color: #cbd5e1;
+    }
+
+    /* Controls Sidebar / Mobile Bottom Drawer */
+    #studio-controls {
+      width: 320px; height: 100dvh; overflow-y: auto;
+      background: #111827; border-left: 1px solid #1f2937;
+      padding: 14px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .header-row { display: flex; align-items: center; justify-content: space-between; }
+    h1 { font-size: 16px; color: #38bdf8; }
+    .back-link { font-size: 12px; color: #94a3b8; text-decoration: none; border: 1px solid #334155; padding: 4px 8px; border-radius: 6px; }
+    .back-link:hover { color: #fff; border-color: #38bdf8; }
+
+    .card {
+      background: #1e293b; border: 1px solid #334155;
+      border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: #94a3b8; font-weight: 700; }
+
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    button {
+      background: #0f172a; color: #e2e8f0; border: 1px solid #334155;
+      border-radius: 8px; padding: 10px; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s ease; touch-action: manipulation;
+    }
+    button:hover { border-color: #38bdf8; background: #1e3a5f; }
+    button.active { background: #0284c7; border-color: #38bdf8; color: #ffffff; }
+    button.full { width: 100%; }
+
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+    .check-row { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: #cbd5e1; }
+    .check-row label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+    input[type="color"] { width: 42px; height: 28px; border: none; border-radius: 6px; background: transparent; cursor: pointer; }
+    input[type="range"] { width: 135px; accent-color: #38bdf8; }
+
+    .preset-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .preset-btn { font-size: 11px; padding: 7px 4px; }
+
+    .file-row { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #cbd5e1; }
+    .file-row input[type="file"] { font-size: 11px; color: #94a3b8; }
+    .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; margin-left: 4px; }
+    .badge.ok { background: #065f46; color: #a7f3d0; }
+    .badge.wait { background: #78350f; color: #fde68a; }
+
+    @media (max-width: 780px) {
+      body { flex-direction: column; }
+      #cricket3d-viewport { height: 52dvh; flex: none; }
+      #studio-controls { width: 100%; height: 48dvh; border-left: none; border-top: 1px solid #1f2937; }
+    }
+  </style>
+
+  <!-- Three.js CDN Import Map (Works directly on GitHub Pages) -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+
+  <!-- 3D Viewport -->
+  <div id="cricket3d-viewport">
+    <div id="status-bar">3D Engine loading...</div>
+    <div id="hint-bar">Drag: Rotate | Pinch/Scroll: Zoom</div>
+  </div>
+
+  <!-- Studio Control Panel -->
+  <aside id="studio-controls">
+    <div class="header-row">
+      <h1>ABRISTAN 3D Player</h1>
+      <a class="back-link" href="./index.html">Main Game</a>
+    </div>
+
+    <!-- 1. Animations -->
+    <div class="card">
+      <div class="card-title">Animations</div>
+      <div class="btn-grid">
+        <button data-anim-btn="idle" class="active" onclick="window.Cricket3D?.play('idle')">1. Idle</button>
+        <button data-anim-btn="running" onclick="window.Cricket3D?.play('running')">2. Running</button>
+        <button data-anim-btn="batting" onclick="window.Cricket3D?.play('batting')">3. Batting</button>
+        <button data-anim-btn="throw" onclick="window.Cricket3D?.play('throw')">4. Throw</button>
+      </div>
+      <div class="row">
+        <span>Speed: <strong id="speed-val">1.00x</strong></span>
+        <input id="speed-slider" type="range" min="0.25" max="2.0" step="0.05" value="1.0" />
+      </div>
+      <div class="check-row">
+        <label><input id="toggle-bat" type="checkbox" checked /> Cricket Bat</label>
+        <label><input id="toggle-helmet" type="checkbox" checked /> Helmet</label>
+        <label><input id="toggle-inplace" type="checkbox" checked /> In-Place</label>
+      </div>
+    </div>
+
+    <!-- 2. Cricket Uniform -->
+    <div class="card">
+      <div class="card-title">Cricket Uniform</div>
+      <div class="preset-row">
+        <button class="preset-btn" onclick="applyKit('#1d4ed8','#facc15','#0f172a','#1e3a8a')">Abristan Blue</button>
+        <button class="preset-btn" onclick="applyKit('#15803d','#fde047','#14532d','#14532d')">Emerald Green</button>
+        <button class="preset-btn" onclick="applyKit('#f8fafc','#1e3a8a','#e2e8f0','#1e3a8a')">Test White</button>
+      </div>
+      <div class="row">
+        <span>Jersey Color</span>
+        <input id="col-jersey" type="color" value="#1d4ed8" />
+      </div>
+      <div class="row">
+        <span>Stripes / Accent</span>
+        <input id="col-accent" type="color" value="#facc15" />
+      </div>
+      <div class="row">
+        <span>Trousers Color</span>
+        <input id="col-pants" type="color" value="#0f172a" />
+      </div>
+      <div class="row">
+        <span>Helmet Color</span>
+        <input id="col-helmet" type="color" value="#1e3a8a" />
+      </div>
+      <div class="check-row">
+        <label><input id="toggle-fullbody" type="checkbox" /> Full Body Uniform (X-Bot / Y-Bot)</label>
+      </div>
+      <button class="full" onclick="syncUniform()">Apply Uniform</button>
+    </div>
+
+    <!-- 3. Local FBX Test Loader -->
+    <div class="card">
+      <div class="card-title">FBX Status / Local Test</div>
+      <div class="file-row">
+        <span>idle.fbx (With Skin) <span id="st-idle" class="badge wait">WAIT</span></span>
+        <input type="file" accept=".fbx" onchange="window.Cricket3D?.loadLocalFBX('idle', this.files[0])" />
+      </div>
+      <div class="file-row">
+        <span>running.fbx <span id="st-running" class="badge wait">WAIT</span></span>
+        <input type="file" accept=".fbx" onchange="window.Cricket3D?.loadLocalFBX('running', this.files[0])" />
+      </div>
+      <div class="file-row">
+        <span>batting.fbx <span id="st-batting" class="badge wait">WAIT</span></span>
+        <input type="file" accept=".fbx" onchange="window.Cricket3D?.loadLocalFBX('batting', this.files[0])" />
+      </div>
+      <div class="file-row">
+        <span>throw.fbx <span id="st-throw" class="badge wait">WAIT</span></span>
+        <input type="file" accept=".fbx" onchange="window.Cricket3D?.loadLocalFBX('throw', this.files[0])" />
+      </div>
+    </div>
+  </aside>
+
+  <script type="module" src="./cricket3d.js"></script>
+  <script>
+    function syncUniform() {
+      const jersey = document.getElementById('col-jersey').value;
+      const accent = document.getElementById('col-accent').value;
+      const pants = document.getElementById('col-pants').value;
+      const helmet = document.getElementById('col-helmet').value;
+      const fullBody = document.getElementById('toggle-fullbody').checked;
+      window.Cricket3D?.setUniform(jersey, accent, pants, helmet, fullBody);
+    }
+
+    function applyKit(jersey, accent, pants, helmet) {
+      document.getElementById('col-jersey').value = jersey;
+      document.getElementById('col-accent').value = accent;
+      document.getElementById('col-pants').value = pants;
+      document.getElementById('col-helmet').value = helmet;
+      syncUniform();
+    }
+
+    document.getElementById('speed-slider').addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      document.getElementById('speed-val').textContent = val.toFixed(2) + 'x';
+      window.Cricket3D?.player?.setSpeed(val);
+    });
+
+    document.getElementById('toggle-bat').addEventListener('change', (e) => {
+      window.Cricket3D?.player?.setBatVisible(e.target.checked);
+    });
+
+    document.getElementById('toggle-helmet').addEventListener('change', (e) => {
+      window.Cricket3D?.player?.setHelmetVisible(e.target.checked);
+    });
+
+    document.getElementById('toggle-inplace').addEventListener('change', (e) => {
+      window.Cricket3D?.player?.setInPlace(e.target.checked);
+    });
+
+    document.getElementById('toggle-fullbody').addEventListener('change', syncUniform);
+  </script>
+</body>
+</html>
